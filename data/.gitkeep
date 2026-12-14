@@ -1,0 +1,3 @@
+# Keep directory tracked without committing datasets
+*
+!.gitkeep
