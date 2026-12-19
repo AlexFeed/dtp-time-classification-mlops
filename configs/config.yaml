@@ -1,0 +1,63 @@
+clearml:
+  project_name: "dtp-time-classification"
+  dataset_project: "dtp-time-classification"
+  dataset_name: "dtp-dataset"
+  raw_version: "1.0.0"
+  merged_version: "1.1.0"
+  features_version: "2.0.0"
+
+data:
+  raw_dir: "data/raw"
+  processed_dir: "data/processed"
+  folds_dir: "data/prepared_folds"
+  raw_files:
+    - "df_dtp.parquet"
+    - "df_participants.parquet"
+    - "df_ts.parquet"
+  split_date: "2020-11-01"
+  n_folds: 3
+  val_size: 20000
+
+train:
+  task_type: "CPU"
+  random_seed: 42
+  early_stopping_rounds: 100
+  artifacts_dir: "artifacts"
+  base_params:
+    loss_function: "MultiClass"
+    eval_metric: "MultiClass"
+    auto_class_weights: "SqrtBalanced"
+    iterations: 1500
+    learning_rate: 0.05
+    depth: 6
+  tuned_params:
+    loss_function: "MultiClass"
+    eval_metric: "MultiClass"
+    auto_class_weights: "SqrtBalanced"
+    iterations: 793
+    depth: 5
+    learning_rate: 0.10985745201142037
+    l2_leaf_reg: 7.259248719561363
+    random_strength: 1.9966462104925915
+    bagging_temperature: 0.23402796066365478
+  drop_cols:
+    - "season"
+    - "day_of_year_sin"
+    - "day_of_year_cos"
+    - "daylight_hours"
+    - "tyre_Летние_sum"
+    - "tyre_Зимние_sum"
+    - "tyre_Зимние шипованные_sum"
+    - "geo_cluster"
+    - "geohash_5"
+    - "geohash_6"
+
+inference:
+  model_path: "artifacts/final_catboost_model.cbm"
+  spatial_ref_path: "artifacts/spatial_density_ref.npz"
+  model_version: "v1.0.0"
+  class_names:
+    - "Ночь (00–06)"
+    - "Утро (06–12)"
+    - "День (12–18)"
+    - "Вечер (18–24)"
