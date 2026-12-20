@@ -21,7 +21,12 @@ data:
 train:
   task_type: "CPU"
   random_seed: 42
+  thread_count: -1
+  verbose_folds: false
+  verbose_final: 100
   early_stopping_rounds: 100
+  folds_max_iterations: 3000
+  final_iter_multiplier: 1.2
   artifacts_dir: "artifacts"
   base_params:
     loss_function: "MultiClass"
