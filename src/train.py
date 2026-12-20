@@ -237,6 +237,7 @@ def _train_final_model(
         task_name=f"final_model_{best_exp['name']}",
         task_type=Task.TaskTypes.training,
         reuse_last_task_id=False,
+        output_uri=True,
     )
     task.connect(
         {
@@ -386,7 +387,11 @@ def _train_final_model(
         framework="CatBoost",
         name=f"dtp-catboost-{config.inference.model_version}",
     )
-    output_model.update_weights(weights_filename=str(model_path), auto_delete_file=False)
+    output_model.update_weights(
+        weights_filename=str(model_path),
+        auto_delete_file=False,
+        async_enable=False,
+    )
     task.upload_artifact("model_metadata", str(metadata_path))
     task.upload_artifact("confusion_matrix", str(cm_path))
     if comparison_path.exists():

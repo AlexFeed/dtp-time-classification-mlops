@@ -1,0 +1,147 @@
+name: CI
+
+# Запускаем CI при пуше в main, на версионных тегах v* и при открытии/обновлении PR в main
+on:
+  push:
+    branches: ["main"]
+    tags: ["v*"]
+  pull_request:
+    branches: ["main"]
+
+# Защита от дублирующихся прогонов: новый коммит в том же PR отменяет предыдущий ещё не завершённый запуск
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Принцип минимальных привилегий: токену GitHub Actions нужно только чтение кода
+permissions:
+  contents: read
+
+jobs:
+  # Job 1: проверка стиля, скачивание модели из ClearML, тесты и контроль покрытия
+  quality:
+    name: Lint, Tests & Coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Poetry
+        run: pip install "poetry>=2.0,<3.0"
+
+      - name: Configure Poetry
+        run: |
+          poetry config virtualenvs.create true
+          poetry config virtualenvs.in-project true
+
+      # Ставим зависимости строго по зафиксированным версиям из poetry.lock (без ручного pip install)
+      - name: Install dependencies from lockfile
+        run: poetry install --with dev,test --no-root
+
+      - name: Lint with Ruff
+        run: poetry run ruff check .
+
+      # Секреты передаются из GitHub Actions Secrets — в коде и логах они не светятся
+      - name: Download runtime artifacts from ClearML
+        env:
+          CLEARML_API_ACCESS_KEY: ${{ secrets.CLEARML_API_ACCESS_KEY }}
+          CLEARML_API_SECRET_KEY: ${{ secrets.CLEARML_API_SECRET_KEY }}
+          CLEARML_API_HOST: ${{ secrets.CLEARML_API_HOST || 'https://api.clear.ml' }}
+          CLEARML_WEB_HOST: ${{ secrets.CLEARML_WEB_HOST || 'https://app.clear.ml' }}
+          CLEARML_FILES_HOST: ${{ secrets.CLEARML_FILES_HOST || 'https://files.clear.ml' }}
+        run: poetry run python -m src.download_artifacts
+
+      # junit.xml — структурированный отчёт тестов; coverage.xml — отчёт покрытия;
+      # --cov-fail-under=55 падает, если общее покрытие (app + src) опустилось ниже 55%
+      - name: Run pytest with coverage threshold
+        run: |
+          mkdir -p reports
+          poetry run pytest \
+            --junitxml=reports/junit.xml \
+            --cov=app --cov=src \
+            --cov-report=xml:reports/coverage.xml \
+            --cov-report=term-missing \
+            --cov-fail-under=55
+
+      # if: always() гарантирует загрузку отчётов, даже если тесты упали (удобно для разбора ошибок)
+      - name: Upload test and coverage reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            reports/junit.xml
+            reports/coverage.xml
+          retention-days: 14
+
+      # Передаём скачанные runtime-файлы в следующий job без повторного обращения к ClearML
+      - name: Share runtime artifacts with Docker smoke job
+        uses: actions/upload-artifact@v4
+        with:
+          name: runtime-artifacts
+          path: |
+            artifacts/final_catboost_model.cbm
+            artifacts/model_metadata.json
+            artifacts/spatial_density_ref.npz
+          retention-days: 1
+
+  # Job 2: запускается только после успешного завершения quality (needs: quality)
+  docker-smoke:
+    name: Docker Build & Smoke Test
+    runs-on: ubuntu-latest
+    needs: quality
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download runtime artifacts from quality job
+        uses: actions/download-artifact@v4
+        with:
+          name: runtime-artifacts
+          path: artifacts
+
+      # Тегируем образ точным commit SHA; на версионном теге v* дополнительно вешаем тег версии
+      - name: Build Docker image tagged with commit SHA
+        run: |
+          docker build -t dtp-time-api:${{ github.sha }} .
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            docker tag dtp-time-api:${{ github.sha }} dtp-time-api:${{ github.ref_name }}
+          fi
+
+      # Запускаем временный контейнер с read-only volume и ждём до 30с ответа GET /health
+      - name: Run container and smoke test /health
+        run: |
+          docker run -d \
+            --name dtp-api-smoke \
+            -p 8000:8000 \
+            -v "${{ github.workspace }}/artifacts:/app/artifacts:ro" \
+            dtp-time-api:${{ github.sha }}
+
+          for i in $(seq 1 30); do
+            if curl -fsS -o /tmp/health.json http://127.0.0.1:8000/health; then
+              cat /tmp/health.json
+              echo ""
+              python3 -c "import json; d = json.load(open('/tmp/health.json')); assert d['status'] == 'ok' and d['model_loaded'] is True, d"
+              echo "Smoke test PASSED"
+              exit 0
+            fi
+            sleep 1
+          done
+
+          echo "Smoke test FAILED. Container logs:"
+          docker logs dtp-api-smoke
+          exit 1
+
+      # Всегда удаляем временный контейнер (даже если smoke test упал)
+      - name: Clean up temporary container
+        if: always()
+        run: docker rm -f dtp-api-smoke || true
