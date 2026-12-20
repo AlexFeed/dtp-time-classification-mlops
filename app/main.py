@@ -14,6 +14,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.schemas import (
+    DMG_RAW_COLS,
     THERE_OBJECT_COLS,
     HealthResponse,
     PredictRequest,
@@ -25,7 +26,7 @@ from src.feature_engineering import (
     add_post_merge_features,
     select_model_features,
 )
-from src.merge_clean import DMG_RAW_COLS, merge_and_clean
+from src.merge_clean import merge_and_clean
 
 
 def _resolve_path(path_str: str) -> Path:

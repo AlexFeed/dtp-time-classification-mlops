@@ -1,6 +1,8 @@
 services:
   api:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile.inference
     image: dtp-time-api:1.0.0
     container_name: dtp-api
     ports:
@@ -26,4 +28,20 @@ services:
       timeout: 5s
       retries: 3
       start_period: 15s
+    restart: unless-stopped
+
+  ui:
+    build:
+      context: .
+      dockerfile: Dockerfile.ui
+    image: dtp-time-ui:1.0.0
+    container_name: dtp-ui
+    ports:
+      - "8501:8501"
+    environment:
+      API_URL: "http://api:8000"
+      PUBLIC_API_URL: "http://localhost:8000"
+    depends_on:
+      api:
+        condition: service_healthy
     restart: unless-stopped
