@@ -112,7 +112,7 @@ jobs:
       # Тегируем образ точным commit SHA; на версионном теге v* дополнительно вешаем тег версии
       - name: Build Docker image tagged with commit SHA
         run: |
-          docker build -t dtp-time-api:${{ github.sha }} .
+          docker build -f Dockerfile.inference -t dtp-time-api:${{ github.sha }} .
           if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
             docker tag dtp-time-api:${{ github.sha }} dtp-time-api:${{ github.ref_name }}
           fi

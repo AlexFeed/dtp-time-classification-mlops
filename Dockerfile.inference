@@ -11,7 +11,7 @@ RUN pip install "poetry>=2.0,<3.0"
 
 WORKDIR /app
 
-# Сначала ставим только runtime-зависимости
+# Сначала ставим только runtime-зависимости (слой кэшируется между правками кода)
 COPY pyproject.toml poetry.lock ./
 RUN poetry install --only main --no-root
 

@@ -1,0 +1,29 @@
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    POETRY_VIRTUALENVS_CREATE=false \
+    POETRY_NO_INTERACTION=1 \
+    PYTHONPATH=/app
+
+RUN pip install "poetry>=2.0,<3.0"
+
+WORKDIR /app
+
+# Ставим только зависимости UI (без catboost, pandas и scikit-learn)
+COPY pyproject.toml poetry.lock ./
+RUN poetry install --only ui --no-root
+
+# Копируем только код интерфейса и общие схемы запросов (без модели)
+COPY ui ./ui
+COPY app/__init__.py app/schemas.py ./app/
+
+RUN useradd --create-home --shell /usr/sbin/nologin appuser \
+    && chown -R appuser:appuser /app
+
+USER appuser
+
+EXPOSE 8501
+
+CMD ["streamlit", "run", "ui/streamlit_app.py", "--server.address=0.0.0.0", "--server.port=8501"]
