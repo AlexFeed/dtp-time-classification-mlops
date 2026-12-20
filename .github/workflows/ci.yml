@@ -127,7 +127,9 @@ jobs:
             dtp-time-api:${{ github.sha }}
 
           for i in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:8000/health | tee /tmp/health.json; then
+            if curl -fsS -o /tmp/health.json http://127.0.0.1:8000/health; then
+              cat /tmp/health.json
+              echo ""
               python3 -c "import json; d = json.load(open('/tmp/health.json')); assert d['status'] == 'ok' and d['model_loaded'] is True, d"
               echo "Smoke test PASSED"
               exit 0
