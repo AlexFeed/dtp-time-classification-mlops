@@ -1,0 +1,29 @@
+# VCS и окружение
+.git
+.gitignore
+.venv
+.env
+.env.*
+!.env.example
+
+# Кэши и временные файлы
+__pycache__
+*.py[cod]
+.pytest_cache
+.ruff_cache
+.coverage
+htmlcov
+catboost_info
+
+# Данные, артефакты (монтируются через volume) и тесты
+data
+artifacts
+tests
+notebooks
+docs
+*.parquet
+*.xlsx
+*.cbm
+*.onnx
+*.npz
+*.md
