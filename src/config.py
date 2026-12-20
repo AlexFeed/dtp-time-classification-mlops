@@ -34,7 +34,12 @@ class DataConfig(BaseModel):
 class TrainConfig(BaseModel):
     task_type: str = "CPU"
     random_seed: int = 42
+    thread_count: int = -1
+    verbose_folds: bool | int = False
+    verbose_final: bool | int = 100
     early_stopping_rounds: int = Field(default=100, gt=0)
+    folds_max_iterations: int = Field(default=3000, gt=0)
+    final_iter_multiplier: float = Field(default=1.2, gt=0)
     artifacts_dir: str
     base_params: dict[str, Any]
     tuned_params: dict[str, Any]
