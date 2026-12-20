@@ -1,0 +1,29 @@
+services:
+  api:
+    build: .
+    image: dtp-time-api:1.0.0
+    container_name: dtp-api
+    ports:
+      - "8000:8000"
+    environment:
+      APP_ENV: "production"
+      CONFIG_PATH: "configs/config.yaml"
+      MODEL_PATH: "artifacts/final_catboost_model.cbm"
+      SPATIAL_REF_PATH: "artifacts/spatial_density_ref.npz"
+      MODEL_VERSION: "v1.0.0"
+    volumes:
+      # Монтируем локальную папку с моделью и spatial_density_ref.npz в режиме только чтения
+      - ./artifacts:/app/artifacts:ro
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
